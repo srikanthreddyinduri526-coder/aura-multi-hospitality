@@ -1,0 +1,76 @@
+@import "tailwindcss";
+
+/* Tessera visual identity: deep spruce + warm paper, squared "tile" shapes,
+   Instrument Sans for UI text and JetBrains Mono for record identifiers. */
+@theme {
+  --font-sans: var(--font-ui), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-id), ui-monospace, monospace;
+
+  --color-paper: #f5f4f0;
+  --color-line: #e2dfd6;
+  --color-line-strong: #cdc9bd;
+  --color-ink: #14212b;
+  --color-ink-soft: #3d4a54;
+  --color-muted: #66717a;
+
+  --color-spruce-50: #eef7f4;
+  --color-spruce-100: #d4ebe4;
+  --color-spruce-200: #a6d5c8;
+  --color-spruce-300: #6fb8a5;
+  --color-spruce-500: #1f7a68;
+  --color-spruce-600: #176858;
+  --color-spruce-700: #125648;
+  --color-spruce-800: #0e4239;
+  --color-spruce-900: #0b2f29;
+  --color-spruce-950: #081f1c;
+
+  --color-saffron-50: #fdf5e1;
+  --color-saffron-200: #f3d38c;
+  --color-saffron-600: #a86a12;
+  --color-saffron-800: #6e450b;
+
+  --color-brick-50: #fdeceb;
+  --color-brick-200: #f4b9b3;
+  --color-brick-600: #b3261e;
+  --color-brick-800: #7c1a14;
+
+  --color-sky-50: #e9f2fc;
+  --color-sky-200: #b4d0f2;
+  --color-sky-600: #1f5fa8;
+  --color-sky-800: #163f6e;
+
+  --color-plum-50: #f4eefa;
+  --color-plum-200: #d6c2eb;
+  --color-plum-600: #6b3fa0;
+}
+
+html {
+  color: var(--color-ink);
+  background: var(--color-paper);
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  font-family: var(--font-sans);
+  font-feature-settings: "ss01", "tnum";
+}
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-spruce-500);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+.id-mono {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  letter-spacing: 0.01em;
+}
+
+@media print {
+  html, body { background: #fff !important; }
+  .no-print { display: none !important; }
+  .print-sheet { box-shadow: none !important; border: none !important; margin: 0 !important; max-width: none !important; }
+  a { color: inherit !important; text-decoration: none !important; }
+  @page { margin: 14mm; }
+}

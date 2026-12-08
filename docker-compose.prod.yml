@@ -1,0 +1,87 @@
+# Self-hosted permanent production stack (PostgreSQL + ClamAV + App + optional Named Cloudflare Tunnel)
+# Strict Production Default:
+#   1. Create .env.prod with HTTPS BETTER_AUTH_URL, strong POSTGRES_PASSWORD, BETTER_AUTH_SECRET (32+ chars),
+#      SMTP_HOST, SMTP_USER, SMTP_PASSWORD, and MAIL_FROM.
+#   2. Build & start:
+#        docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
+#   3. Expose permanently via a named Cloudflare Zero Trust Tunnel on your domain:
+#        docker compose -f docker-compose.prod.yml --env-file .env.prod --profile tunnel up -d
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-aura_his}
+      POSTGRES_USER: ${POSTGRES_USER:-aura_app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    volumes:
+      - aura_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-aura_app} -d ${POSTGRES_DB:-aura_his}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  clamav:
+    image: clamav/clamav:stable
+    restart: unless-stopped
+    volumes:
+      - aura_clamav_db:/var/lib/clamav
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      clamav:
+        condition: service_started
+    ports:
+      - "${APP_PORT:-3000}:3000"
+    environment:
+      PORT: "3000"
+      APP_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER:-aura_app}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-aura_his}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Set BETTER_AUTH_SECRET (32+ chars)}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:?Set BETTER_AUTH_URL to public https:// origin}
+      HEALTH_TOKEN: ${HEALTH_TOKEN:?Set HEALTH_TOKEN}
+      TRUSTED_PROXY_HOPS: ${TRUSTED_PROXY_HOPS:-1}
+      STORAGE_DIR: /var/data/aura/private
+      QUARANTINE_DIR: /var/data/aura/quarantine
+      STAFF_IDLE_TIMEOUT_MINUTES: ${STAFF_IDLE_TIMEOUT_MINUTES:-15}
+      AUTO_SEED_DEMO: "false"
+      MAIL_TRANSPORT: smtp
+      SMTP_HOST: ${SMTP_HOST:?Set SMTP_HOST}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_REQUIRE_TLS: ${SMTP_REQUIRE_TLS:-true}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:?Set MAIL_FROM}
+      MALWARE_SCANNER: clamd
+      CLAMD_HOST: clamav
+      CLAMD_PORT: "3310"
+    volumes:
+      - aura_uploads:/var/data/aura
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    profiles:
+      - tunnel
+    depends_on:
+      app:
+        condition: service_healthy
+    command: tunnel --no-autoupdate run --token ${CLOUDFLARE_TUNNEL_TOKEN:?Set CLOUDFLARE_TUNNEL_TOKEN}
+
+volumes:
+  aura_pg_data:
+  aura_clamav_db:
+  aura_uploads:

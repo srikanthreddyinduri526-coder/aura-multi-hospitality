@@ -1,0 +1,46 @@
+# Render Blueprint for Aura Multi Hospitality (Free Test Tier)
+# Note on upgrading to a permanent hospital production host:
+# - Free web services sleep after 15m inactivity and Free PostgreSQL expires after 30 days.
+# - To upgrade later: set plan to "starter" on web + DB, attach a 10 GB disk at /var/data/aura,
+#   add the clamav private service, set APP_ENV=production, remove DEMO_PASSWORD /
+#   ALLOW_STAFF_WITHOUT_MFA, set AUTO_SEED_DEMO=false, and configure TLS SMTP.
+
+databases:
+  - name: aura-his-db
+    databaseName: aura_his
+    user: aura_app
+    plan: free
+    postgresMajorVersion: "16"
+
+services:
+  - type: web
+    name: aura-multi-hospitality
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: APP_ENV
+        value: development
+      - key: DATABASE_URL
+        fromDatabase:
+          name: aura-his-db
+          property: connectionString
+      - key: BETTER_AUTH_SECRET
+        generateValue: true
+      - key: HEALTH_TOKEN
+        generateValue: true
+      - key: TRUSTED_PROXY_HOPS
+        value: "1"
+      - key: STORAGE_DIR
+        value: /var/data/aura/private
+      - key: QUARANTINE_DIR
+        value: /var/data/aura/quarantine
+      - key: STAFF_IDLE_TIMEOUT_MINUTES
+        value: "15"
+      - key: ALLOW_STAFF_WITHOUT_MFA
+        value: "true"
+      - key: AUTO_SEED_DEMO
+        value: "true"
+      - key: DEMO_PASSWORD
+        value: HospitalDemo@123
